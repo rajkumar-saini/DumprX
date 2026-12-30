@@ -1177,12 +1177,14 @@ otaver=$(
 [[ -n "$otaver" && -z "$fingerprint" ]] && branch=$(echo "$otaver" | tr ' ' '-')
 branch=${branch:-$(echo "$description" | tr ' ' '-')}
 
+rand=$(shuf -i 100000-999999 -n 1 2>/dev/null || printf "%06d" $(( (RANDOM * 32768 + RANDOM) % 1000000 )))
 if [[ "$PUSH_TO_GITLAB" = true ]]; then
 	rm -rf .github_token
-	repo=$(printf "${brand}" | tr '[:upper:]' '[:lower:]' && echo -e "/${codename}")
+	repo_name=$(echo "${codename}"_"${rand}" | tr '[:upper:]' '[:lower:]')
+	repo=$(echo "${brand}"/"${repo_name}" | tr '[:upper:]' '[:lower:]')
 else
 	rm -rf .gitlab_token
-	repo=$(echo "${brand}"_"${codename}"_dump | tr '[:upper:]' '[:lower:]')
+	repo=$(echo "${brand}"_"${codename}"_dump_"${rand}" | tr '[:upper:]' '[:lower:]')
 fi
 
 platform=$(echo "${platform}" | tr '[:upper:]' '[:lower:]' | tr -dc '[:print:]' | tr '_' '-' | cut -c 1-35)
@@ -1576,8 +1578,9 @@ elif [[ -s "${PROJECT_DIR}"/.gitlab_token ]]; then
         --request POST \
         --header "PRIVATE-TOKEN: ${GITLAB_TOKEN}" \
         --header "Content-Type: application/json" \
-        --data "{
-            \"name\": \"${codename}\",
+            --data "{
+            \"name\": \"${repo_name}\",
+            \"path\": \"${repo_name}\",
             \"namespace_id\": \"${SUBGRP_ID}\",
             \"visibility\": \"public\"
         }" \
@@ -1595,7 +1598,7 @@ elif [[ -s "${PROJECT_DIR}"/.gitlab_token ]]; then
     		| jq -r --arg name "$proj" '.[] | select(.path == $name) | .id'
 	}
 
-	PROJECT_ID=$(get_gitlab_project_id "${codename}" "${SUBGRP_ID}")
+	PROJECT_ID=$(get_gitlab_project_id "${repo_name}" "${SUBGRP_ID}")
 
 	# Commit and Push
 	case "${DUMPRX_USE_SSH}" in
